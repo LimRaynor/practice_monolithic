@@ -1,4 +1,4 @@
-# 직접 따라하기 - Spring Boot CRUD 실습 가이드 (MariaDB)
+# 직접 따라하기 - Spring Boot CRUD 실습 가이드 (MariaDB + LOVEKING)
 
 ## 이 가이드의 목표
 
@@ -31,7 +31,28 @@ GRANT ALL PRIVILEGES ON testdb.* TO 'dev'@'localhost';
 FLUSH PRIVILEGES;
 ```
 
-### 2. 접속 확인
+### 2. LOVEKING 테이블 확인
+
+이미 만들어둔 LOVEKING 테이블이 있어야 한다.
+
+```sql
+CREATE TABLE LOVEKING (
+    Id INT AUTO_INCREMENT PRIMARY KEY,
+    userid VARCHAR(255) NOT NULL,
+    userpassword VARCHAR(255) NOT NULL,
+    useremail VARCHAR(255),
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+```
+
+샘플 데이터도 이미 들어있다:
+
+```sql
+SELECT * FROM LOVEKING;
+-- john_doe, jane_smith, kim_minho, ... 등 10건
+```
+
+### 3. 접속 확인
 
 ```bash
 mysql -u dev -p1234 testdb
@@ -39,7 +60,7 @@ mysql -u dev -p1234 testdb
 
 `testdb>` 프롬프트가 뜨면 성공.
 
-### 3. 프로젝트 설정 확인
+### 4. 프로젝트 설정 확인
 
 `application.properties`가 이미 MariaDB로 설정되어 있다.
 
@@ -101,7 +122,7 @@ dependencies {
                    ▼
 ┌─────────────────────────────────────────────┐
 │  MariaDB (testdb)                           │
-│  - selfs 테이블에 실제 데이터 저장           │
+│  - LOVEKING 테이블에 실제 데이터 저장       │
 │  - SELECT, INSERT, UPDATE, DELETE 실행      │
 └─────────────────────────────────────────────┘
 ```
@@ -129,16 +150,29 @@ dependencies {
 
 `demo.test.entity.Self` 파일을 열고, 아래 설계대로 작성해보자.
 
-**Self 테이블 설계:**
+**LOVEKING 테이블 구조 (이미 DB에 존재):**
 
 ```
-selfs 테이블
-+----+----------+-------------------+--------+
-| id | nickname | email             | level  |
-+----+----------+-------------------+--------+
-| 1  | 전사     | warrior@game.com  | 10     |
-| 2  | 마법사   | mage@game.com     | 25     |
-+----+----------+-------------------+--------+
+LOVEKING 테이블
++----+----------+--------------+------------------+---------------------+
+| Id | userid   | userpassword | useremail        | created_at          |
++----+----------+--------------+------------------+---------------------+
+| 1  | john_doe | pass1234     | john@example.com | 2026-02-12 09:58:00 |
+| 2  | jane_smith| qwerty99    | jane@example.com | 2026-02-12 09:58:00 |
++----+----------+--------------+------------------+---------------------+
+```
+
+**User.java와 LOVEKING의 매핑 비교:**
+
+```
+User.java (참고용)          Self.java (LOVEKING용)
+─────────────────          ──────────────────────
+@Table(name = "users")  →  @Table(name = "loveking")
+Long id                 →  Long id
+String name             →  String userid
+String email            →  String userpassword
+Integer age             →  String useremail
+                        →  LocalDateTime createdAt  ← DB가 자동 생성
 ```
 
 **작성할 내용:**
@@ -147,24 +181,33 @@ selfs 테이블
 package com.example.demo.test.entity;
 
 import jakarta.persistence.*;
+import java.time.LocalDateTime;
 
 // [TODO] 1. @Entity 어노테이션 추가
-// [TODO] 2. @Table(name = "selfs") 어노테이션 추가
+// [TODO] 2. @Table(name = "loveking") 어노테이션 추가
 public class Self {
 
     // [TODO] 3. id 필드 - Long 타입, @Id, @GeneratedValue 추가
 
-    // [TODO] 4. nickname 필드 - String 타입, NOT NULL
+    // [TODO] 4. userid 필드 - String 타입, NOT NULL
+    //   힌트: @Column(nullable = false)
 
-    // [TODO] 5. email 필드 - String 타입, NOT NULL + UNIQUE
+    // [TODO] 5. userpassword 필드 - String 타입, NOT NULL
+    //   힌트: @Column(nullable = false)
 
-    // [TODO] 6. level 필드 - Integer 타입, NULL 허용
+    // [TODO] 6. useremail 필드 - String 타입, NULL 허용
+    //   힌트: 어노테이션 없이 그냥 선언
 
-    // [TODO] 7. 기본 생성자 (JPA 필수)
+    // [TODO] 7. createdAt 필드 - LocalDateTime 타입
+    //   힌트: DB가 자동으로 넣어주므로 JPA가 INSERT/UPDATE에 포함하지 않도록 설정
+    //   @Column(name = "created_at", insertable = false, updatable = false)
 
-    // [TODO] 8. 매개변수 있는 생성자 (nickname, email, level)
+    // [TODO] 8. 기본 생성자 (JPA 필수)
 
-    // [TODO] 9. 모든 필드의 Getter / Setter
+    // [TODO] 9. 매개변수 있는 생성자 (userid, userpassword, useremail)
+    //   createdAt은 DB가 자동 생성하므로 생성자에 넣지 않는다
+
+    // [TODO] 10. 모든 필드의 Getter / Setter
 }
 ```
 
@@ -175,9 +218,10 @@ public class Self {
 package com.example.demo.test.entity;
 
 import jakarta.persistence.*;
+import java.time.LocalDateTime;
 
 @Entity
-@Table(name = "selfs")
+@Table(name = "loveking")
 public class Self {
 
     @Id
@@ -185,62 +229,67 @@ public class Self {
     private Long id;
 
     @Column(nullable = false)
-    private String nickname;
+    private String userid;
 
-    @Column(nullable = false, unique = true)
-    private String email;
+    @Column(nullable = false)
+    private String userpassword;
 
-    private Integer level;
+    private String useremail;
+
+    @Column(name = "created_at", insertable = false, updatable = false)
+    private LocalDateTime createdAt;
 
     public Self() {
     }
 
-    public Self(String nickname, String email, Integer level) {
-        this.nickname = nickname;
-        this.email = email;
-        this.level = level;
+    public Self(String userid, String userpassword, String useremail) {
+        this.userid = userid;
+        this.userpassword = userpassword;
+        this.useremail = useremail;
     }
 
     public Long getId() { return id; }
     public void setId(Long id) { this.id = id; }
 
-    public String getNickname() { return nickname; }
-    public void setNickname(String nickname) { this.nickname = nickname; }
+    public String getUserid() { return userid; }
+    public void setUserid(String userid) { this.userid = userid; }
 
-    public String getEmail() { return email; }
-    public void setEmail(String email) { this.email = email; }
+    public String getUserpassword() { return userpassword; }
+    public void setUserpassword(String userpassword) { this.userpassword = userpassword; }
 
-    public Integer getLevel() { return level; }
-    public void setLevel(Integer level) { this.level = level; }
+    public String getUseremail() { return useremail; }
+    public void setUseremail(String useremail) { this.useremail = useremail; }
+
+    public LocalDateTime getCreatedAt() { return createdAt; }
+    public void setCreatedAt(LocalDateTime createdAt) { this.createdAt = createdAt; }
 }
 ```
 </details>
 
+### 주의: createdAt 필드의 @Column 설정
+
+```java
+@Column(name = "created_at", insertable = false, updatable = false)
+private LocalDateTime createdAt;
+```
+
+| 속성 | 의미 |
+|------|------|
+| `name = "created_at"` | 자바의 `createdAt` → DB의 `created_at` 컬럼에 매핑 |
+| `insertable = false` | INSERT할 때 이 컬럼 값을 보내지 않음 (DB의 DEFAULT가 처리) |
+| `updatable = false` | UPDATE할 때 이 컬럼 값을 변경하지 않음 (생성 시각은 바뀌면 안 됨) |
+
 ### 확인 포인트
 
-Entity를 작성하고 앱을 실행하면, JPA가 자동으로 테이블을 만든다.
+Entity를 작성하고 앱을 실행하면, 이미 존재하는 LOVEKING 테이블과 연결된다.
+(`ddl-auto=update`이므로 테이블이 있으면 새로 만들지 않고 기존 것을 사용)
 
-**IntelliJ에서 앱 실행 후 콘솔에서 확인:**
-
-```
-Hibernate:
-    create table selfs (
-        id bigint not null auto_increment,
-        email varchar(255) not null,
-        level integer,
-        nickname varchar(255) not null,
-        primary key (id)
-    ) engine=InnoDB
-```
-
-이 로그가 보이면 Entity 작성 성공.
-
-**MariaDB에서 직접 확인:**
+**MariaDB에서 확인:**
 
 ```sql
 mysql -u dev -p1234 testdb
-SHOW TABLES;           -- selfs 테이블이 보여야 함
-DESC selfs;             -- 컬럼 구조 확인
+DESC loveking;            -- 컬럼 구조 확인
+SELECT * FROM loveking;   -- 이미 넣어둔 샘플 데이터 확인
 ```
 
 ---
@@ -259,12 +308,12 @@ DESC selfs;             -- 컬럼 구조 확인
 
 ```
 JpaRepository가 자동으로 만들어주는 메서드들:
-  findAll()      → SELECT * FROM selfs
-  findById(1L)   → SELECT * FROM selfs WHERE id = 1
+  findAll()      → SELECT * FROM loveking
+  findById(1L)   → SELECT * FROM loveking WHERE id = 1
   save(self)     → INSERT 또는 UPDATE
-  delete(self)   → DELETE FROM selfs WHERE id = ?
-  count()        → SELECT COUNT(*) FROM selfs
-  existsById(1L) → SELECT COUNT(*) > 0 FROM selfs WHERE id = 1
+  delete(self)   → DELETE FROM loveking WHERE id = ?
+  count()        → SELECT COUNT(*) FROM loveking
+  existsById(1L) → SELECT COUNT(*) > 0 FROM loveking WHERE id = 1
 ```
 
 ### 이제 SelfRepository.java를 작성한다
@@ -280,16 +329,17 @@ package com.example.demo.test.repository;
 
 // [TODO] 2. @Repository 어노테이션 추가
 // [TODO] 3. interface로 선언하고 JpaRepository<Self, Long> 상속
+//   주의: class가 아니라 interface다!
 public class SelfRepository {
 
-    // [TODO] 4. 이메일로 Self 찾기 - Optional<Self> findByEmail(String email)
-    //   → SELECT * FROM selfs WHERE email = ?
+    // [TODO] 4. userid로 Self 찾기 - Optional<Self> findByUserid(String userid)
+    //   → SELECT * FROM loveking WHERE userid = ?
 
-    // [TODO] 5. 닉네임으로 Self 찾기 - Optional<Self> findByNickname(String nickname)
-    //   → SELECT * FROM selfs WHERE nickname = ?
+    // [TODO] 5. useremail로 Self 찾기 - Optional<Self> findByUseremail(String useremail)
+    //   → SELECT * FROM loveking WHERE useremail = ?
 
-    // [TODO] 6. 이메일 존재 여부 확인 - boolean existsByEmail(String email)
-    //   → SELECT COUNT(*) > 0 FROM selfs WHERE email = ?
+    // [TODO] 6. userid 존재 여부 확인 - boolean existsByUserid(String userid)
+    //   → SELECT COUNT(*) > 0 FROM loveking WHERE userid = ?
 }
 ```
 
@@ -308,11 +358,11 @@ import java.util.Optional;
 @Repository
 public interface SelfRepository extends JpaRepository<Self, Long> {
 
-    Optional<Self> findByEmail(String email);
+    Optional<Self> findByUserid(String userid);
 
-    Optional<Self> findByNickname(String nickname);
+    Optional<Self> findByUseremail(String useremail);
 
-    boolean existsByEmail(String email);
+    boolean existsByUserid(String userid);
 }
 ```
 
@@ -329,6 +379,13 @@ findBy + 필드명 + Containing → WHERE 필드 LIKE '%?%'
 findBy + 필드명 + Between    → WHERE 필드 BETWEEN ? AND ?
 existsBy + 필드명           → COUNT(*) > 0 WHERE 필드 = ?
 countBy + 필드명            → SELECT COUNT(*) WHERE 필드 = ?
+```
+
+**LOVEKING 예시:**
+```
+findByUserid("john_doe")         → WHERE userid = 'john_doe'
+findByUseremail("john@example.com") → WHERE useremail = 'john@example.com'
+existsByUserid("john_doe")       → COUNT(*) > 0 WHERE userid = 'john_doe'
 ```
 
 ---
@@ -381,7 +438,7 @@ public class SelfService {
     // [메서드 3] 생성 - createSelf(Self self)
     // =============================================
     // 흐름: Controller → 여기 → Repository.save(self) → DB
-    // 비즈니스 로직: 이메일 중복 체크 (existsByEmail)
+    // 비즈니스 로직: userid 중복 체크 (existsByUserid)
     // 중복이면 RuntimeException, 아니면 save
     // [TODO] 구현하기
 
@@ -391,7 +448,8 @@ public class SelfService {
     // =============================================
     // 흐름: Controller → 여기 → Repository.save(수정된self) → DB
     // 1. getSelfById로 기존 데이터 조회
-    // 2. set으로 값 변경 (nickname, email, level)
+    // 2. set으로 값 변경 (userid, userpassword, useremail)
+    //    주의: createdAt은 수정하지 않는다!
     // 3. save로 저장
     // [TODO] 구현하기
 
@@ -407,9 +465,9 @@ public class SelfService {
 
 
     // =============================================
-    // [메서드 6] 이메일로 조회 - getSelfByEmail(String email)
+    // [메서드 6] userid로 조회 - getSelfByUserid(String userid)
     // =============================================
-    // 흐름: Controller → 여기 → Repository.findByEmail(email) → DB
+    // 흐름: Controller → 여기 → Repository.findByUserid(userid) → DB
     // 없으면 RuntimeException
     // [TODO] 구현하기
 
@@ -443,13 +501,13 @@ public class SelfService {
     // [2] ID로 조회
     public Self getSelfById(Long id) {
         return selfRepository.findById(id)
-            .orElseThrow(() -> new RuntimeException("Self를 찾을 수 없습니다. ID: " + id));
+            .orElseThrow(() -> new RuntimeException("회원을 찾을 수 없습니다. ID: " + id));
     }
 
     // [3] 생성
     public Self createSelf(Self self) {
-        if (selfRepository.existsByEmail(self.getEmail())) {
-            throw new RuntimeException("이미 존재하는 이메일입니다: " + self.getEmail());
+        if (selfRepository.existsByUserid(self.getUserid())) {
+            throw new RuntimeException("이미 존재하는 userid입니다: " + self.getUserid());
         }
         return selfRepository.save(self);
     }
@@ -457,9 +515,10 @@ public class SelfService {
     // [4] 수정
     public Self updateSelf(Long id, Self selfDetails) {
         Self self = getSelfById(id);
-        self.setNickname(selfDetails.getNickname());
-        self.setEmail(selfDetails.getEmail());
-        self.setLevel(selfDetails.getLevel());
+        self.setUserid(selfDetails.getUserid());
+        self.setUserpassword(selfDetails.getUserpassword());
+        self.setUseremail(selfDetails.getUseremail());
+        // createdAt은 수정하지 않는다 (DB가 관리하는 값)
         return selfRepository.save(self);
     }
 
@@ -469,10 +528,10 @@ public class SelfService {
         selfRepository.delete(self);
     }
 
-    // [6] 이메일로 조회
-    public Self getSelfByEmail(String email) {
-        return selfRepository.findByEmail(email)
-            .orElseThrow(() -> new RuntimeException("해당 이메일의 Self가 없습니다: " + email));
+    // [6] userid로 조회
+    public Self getSelfByUserid(String userid) {
+        return selfRepository.findByUserid(userid)
+            .orElseThrow(() -> new RuntimeException("해당 userid의 회원이 없습니다: " + userid));
     }
 }
 ```
@@ -483,21 +542,22 @@ public class SelfService {
 ```
 1. Controller에서 createSelf(self) 호출
        ↓
-2. selfRepository.existsByEmail("warrior@game.com") 호출
+2. selfRepository.existsByUserid("newplayer") 호출
        ↓
 3. Hibernate가 SQL 생성:
-   SELECT count(*) > 0 FROM selfs WHERE email = 'warrior@game.com'
+   SELECT count(*) > 0 FROM loveking WHERE userid = 'newplayer'
        ↓
 4. DB 결과: false (없음)
        ↓
 5. selfRepository.save(self) 호출
        ↓
 6. Hibernate가 SQL 생성:
-   INSERT INTO selfs (nickname, email, level) VALUES ('전사', 'warrior@game.com', 10)
+   INSERT INTO loveking (userid, userpassword, useremail) VALUES ('newplayer', 'pass999', 'new@example.com')
        ↓
-7. DB가 id를 자동 생성 (auto_increment) → id = 1
+7. DB가 id를 자동 생성 (auto_increment) → id = 11
+   DB가 created_at도 자동 생성 → 현재 시각
        ↓
-8. 저장된 Self 객체 반환 (id=1 포함)
+8. 저장된 Self 객체 반환 (id=11, created_at 포함)
        ↓
 9. Controller가 이 객체를 JSON으로 변환해서 응답
 ```
@@ -557,7 +617,7 @@ public class SelfController {
     // =============================================
     // [API 3] POST /api/selfs → 생성
     // =============================================
-    // 요청 Body: {"nickname":"전사","email":"warrior@game.com","level":10}
+    // 요청 Body: {"userid":"newplayer","userpassword":"pass999","useremail":"new@example.com"}
     // 응답: 201 Created + 생성된 Self
     // 힌트: @PostMapping, @RequestBody, HttpStatus.CREATED
     // [TODO] 구현하기
@@ -566,7 +626,7 @@ public class SelfController {
     // =============================================
     // [API 4] PUT /api/selfs/{id} → 수정
     // =============================================
-    // 요청 Body: {"nickname":"대마법사","email":"archmage@game.com","level":99}
+    // 요청 Body: {"userid":"updated_user","userpassword":"newpass!","useremail":"updated@example.com"}
     // 응답: 200 OK + 수정된 Self
     // 힌트: @PutMapping("/{id}"), @PathVariable, @RequestBody
     // [TODO] 구현하기
@@ -581,7 +641,7 @@ public class SelfController {
 
 
     // =============================================
-    // [API 6] GET /api/selfs/search?email=xxx → 이메일 검색
+    // [API 6] GET /api/selfs/search?userid=xxx → userid 검색
     // =============================================
     // 응답: 200 OK + Self
     // 힌트: @GetMapping("/search"), @RequestParam
@@ -650,10 +710,10 @@ public class SelfController {
         return ResponseEntity.noContent().build();
     }
 
-    // [6] GET /api/selfs/search?email=xxx
+    // [6] GET /api/selfs/search?userid=xxx
     @GetMapping("/search")
-    public ResponseEntity<Self> getSelfByEmail(@RequestParam String email) {
-        Self self = selfService.getSelfByEmail(email);
+    public ResponseEntity<Self> getSelfByUserid(@RequestParam String userid) {
+        Self self = selfService.getSelfByUserid(userid);
         return ResponseEntity.ok(self);
     }
 }
@@ -677,53 +737,7 @@ Tomcat started on port(s): 8080
 
 ### Postman으로 테스트
 
-#### 1) 생성 (POST)
-
-```
-POST http://localhost:8080/api/selfs
-Headers: Content-Type: application/json
-Body (raw, JSON):
-{
-  "nickname": "전사",
-  "email": "warrior@game.com",
-  "level": 10
-}
-```
-
-**기대 응답 (201 Created):**
-```json
-{
-  "id": 1,
-  "nickname": "전사",
-  "email": "warrior@game.com",
-  "level": 10
-}
-```
-
-**이때 콘솔에 출력되는 SQL:**
-```sql
-Hibernate:
-    select count(*)
-    from selfs s1_0
-    where s1_0.email=?
-
-Hibernate:
-    insert into selfs (email, level, nickname)
-    values (?, ?, ?)
-```
-
-#### 2) 하나 더 생성
-
-```json
-POST http://localhost:8080/api/selfs
-{
-  "nickname": "마법사",
-  "email": "mage@game.com",
-  "level": 25
-}
-```
-
-#### 3) 전체 조회 (GET)
+#### 1) 먼저 기존 데이터 확인 (GET) - 이미 10건의 샘플 데이터가 있다!
 
 ```
 GET http://localhost:8080/api/selfs
@@ -732,10 +746,74 @@ GET http://localhost:8080/api/selfs
 **기대 응답 (200 OK):**
 ```json
 [
-  { "id": 1, "nickname": "전사", "email": "warrior@game.com", "level": 10 },
-  { "id": 2, "nickname": "마법사", "email": "mage@game.com", "level": 25 }
+  {
+    "id": 1,
+    "userid": "john_doe",
+    "userpassword": "pass1234",
+    "useremail": "john@example.com",
+    "createdAt": "2026-02-12T09:58:00"
+  },
+  {
+    "id": 2,
+    "userid": "jane_smith",
+    "userpassword": "qwerty99",
+    "useremail": "jane@example.com",
+    "createdAt": "2026-02-12T09:58:00"
+  },
+  ...
 ]
 ```
+
+이미 넣어둔 샘플 데이터가 나오면 Entity ↔ DB 매핑 성공!
+
+#### 2) 새로운 회원 생성 (POST)
+
+```
+POST http://localhost:8080/api/selfs
+Headers: Content-Type: application/json
+Body (raw, JSON):
+{
+  "userid": "newplayer",
+  "userpassword": "pass999",
+  "useremail": "new@example.com"
+}
+```
+
+**기대 응답 (201 Created):**
+```json
+{
+  "id": 11,
+  "userid": "newplayer",
+  "userpassword": "pass999",
+  "useremail": "new@example.com",
+  "createdAt": "2026-02-12T10:30:00"
+}
+```
+
+**이때 콘솔에 출력되는 SQL:**
+```sql
+Hibernate:
+    select count(*)
+    from loveking s1_0
+    where s1_0.userid=?
+
+Hibernate:
+    insert into loveking (useremail, userpassword, userid)
+    values (?, ?, ?)
+```
+
+#### 3) 중복 userid로 생성 시도 (에러 확인)
+
+```json
+POST http://localhost:8080/api/selfs
+{
+  "userid": "john_doe",
+  "userpassword": "test123",
+  "useremail": "test@example.com"
+}
+```
+
+**기대 결과:** 500 에러 + "이미 존재하는 userid입니다: john_doe"
 
 #### 4) ID로 조회 (GET)
 
@@ -743,39 +821,47 @@ GET http://localhost:8080/api/selfs
 GET http://localhost:8080/api/selfs/1
 ```
 
+**기대 응답:** john_doe의 정보
+
 #### 5) 수정 (PUT)
 
 ```
 PUT http://localhost:8080/api/selfs/1
 Body:
 {
-  "nickname": "대전사",
-  "email": "warrior@game.com",
-  "level": 50
+  "userid": "john_doe_updated",
+  "userpassword": "newpass!456",
+  "useremail": "john_new@example.com"
 }
 ```
 
-#### 6) 이메일 검색 (GET)
+**기대 응답 (200 OK):** 수정된 정보 (createdAt은 변경되지 않음)
+
+#### 6) userid로 검색 (GET)
 
 ```
-GET http://localhost:8080/api/selfs/search?email=mage@game.com
+GET http://localhost:8080/api/selfs/search?userid=jane_smith
 ```
+
+**기대 응답:** jane_smith의 정보
 
 #### 7) 삭제 (DELETE)
 
 ```
-DELETE http://localhost:8080/api/selfs/2
+DELETE http://localhost:8080/api/selfs/10
 ```
+
+**기대 응답:** 204 No Content (Body 없음)
 
 #### 8) MariaDB에서 직접 확인
 
 ```sql
 mysql -u dev -p1234 testdb
-SELECT * FROM selfs;
+SELECT * FROM loveking;
 ```
 
-Postman에서 넣은 데이터가 실제 DB에 있는지 확인한다.
-H2와 다르게 **MariaDB는 앱을 종료해도 데이터가 사라지지 않는다.**
+Postman에서 수정/삭제/추가한 결과가 실제 DB에 반영되어 있는지 확인한다.
+**MariaDB는 앱을 종료해도 데이터가 사라지지 않는다.**
 
 ---
 
@@ -791,7 +877,7 @@ H2와 다르게 **MariaDB는 앱을 종료해도 데이터가 사라지지 않�
 ```java
 @PostMapping
 public ResponseEntity<Self> createSelf(@RequestBody Self self) {
-    System.out.println(">>> [1] Controller: 요청 받음 - " + self.getNickname());
+    System.out.println(">>> [1] Controller: 요청 받음 - " + self.getUserid());
     Self createdSelf = selfService.createSelf(self);
     System.out.println(">>> [4] Controller: 응답 반환 - id=" + createdSelf.getId());
     return ResponseEntity.status(HttpStatus.CREATED).body(createdSelf);
@@ -801,9 +887,9 @@ public ResponseEntity<Self> createSelf(@RequestBody Self self) {
 **SelfService.java - createSelf 메서드에 추가:**
 ```java
 public Self createSelf(Self self) {
-    System.out.println(">>> [2] Service: 이메일 중복 체크 - " + self.getEmail());
-    if (selfRepository.existsByEmail(self.getEmail())) {
-        throw new RuntimeException("이미 존재하는 이메일입니다: " + self.getEmail());
+    System.out.println(">>> [2] Service: userid 중복 체크 - " + self.getUserid());
+    if (selfRepository.existsByUserid(self.getUserid())) {
+        throw new RuntimeException("이미 존재하는 userid입니다: " + self.getUserid());
     }
     System.out.println(">>> [3] Service: Repository에 저장 요청");
     return selfRepository.save(self);
@@ -812,12 +898,12 @@ public Self createSelf(Self self) {
 
 **Postman에서 POST 요청을 보내면 콘솔 출력:**
 ```
->>> [1] Controller: 요청 받음 - 전사
->>> [2] Service: 이메일 중복 체크 - warrior@game.com
-Hibernate: select count(*) from selfs s1_0 where s1_0.email=?
+>>> [1] Controller: 요청 받음 - newplayer
+>>> [2] Service: userid 중복 체크 - newplayer
+Hibernate: select count(*) from loveking s1_0 where s1_0.userid=?
 >>> [3] Service: Repository에 저장 요청
-Hibernate: insert into selfs (email, level, nickname) values (?, ?, ?)
->>> [4] Controller: 응답 반환 - id=1
+Hibernate: insert into loveking (useremail, userpassword, userid) values (?, ?, ?)
+>>> [4] Controller: 응답 반환 - id=11
 ```
 
 ### 방법 2: IntelliJ 디버거 (브레이크포인트)
@@ -859,12 +945,17 @@ net start MariaDB  # 또는 net start MySQL
 ### 4. `Not a managed type: class Self`
 Entity에 `@Entity` 어노테이션이 없거나, `jakarta.persistence.Entity`가 아닌 다른 것을 import한 경우.
 
-### 5. `Table 'testdb.selfs' doesn't exist`
-`spring.jpa.hibernate.ddl-auto=update` 설정이 빠졌거나, Entity 파일에 문제가 있음.
+### 5. `Table 'testdb.loveking' doesn't exist`
+LOVEKING 테이블이 아직 안 만들어졌거나, `@Table(name = "loveking")`의 이름이 틀린 경우.
+MariaDB에서 `SHOW TABLES;`로 확인.
 
 ### 6. `JSON parse error` / `RequestBody` 관련
 Postman에서 Body 타입을 **raw → JSON**으로 설정했는지 확인.
 Content-Type 헤더가 `application/json`인지 확인.
+
+### 7. `created_at` 관련 에러
+Entity에서 `@Column(name = "created_at", insertable = false, updatable = false)` 설정이 빠지면,
+JPA가 INSERT 시 created_at에 null을 넣으려고 해서 에러가 날 수 있다.
 
 ---
 
@@ -872,17 +963,18 @@ Content-Type 헤더가 `application/json`인지 확인.
 
 완료했다면 체크해보자.
 
-- [ ] Self Entity를 작성하고 앱 실행 시 테이블이 생성됨을 확인했다
-- [ ] MariaDB에서 `DESC selfs;`로 테이블 구조를 확인했다
+- [ ] Self Entity를 LOVEKING 테이블에 맞게 작성했다
+- [ ] MariaDB에서 `DESC loveking;`으로 테이블 구조를 확인했다
 - [ ] SelfRepository를 interface로 작성했다
 - [ ] SelfService에 6개 메서드를 모두 구현했다
 - [ ] SelfController에 6개 API를 모두 구현했다
+- [ ] Postman으로 GET (전체 조회)하여 기존 샘플 데이터 10건을 확인했다
 - [ ] Postman으로 POST (생성)을 테스트했다
-- [ ] Postman으로 GET (전체 조회, ID 조회, 이메일 검색)을 테스트했다
+- [ ] Postman으로 GET (ID 조회, userid 검색)을 테스트했다
 - [ ] Postman으로 PUT (수정)을 테스트했다
 - [ ] Postman으로 DELETE (삭제)를 테스트했다
 - [ ] 콘솔에서 Hibernate SQL 로그를 확인하며 어떤 쿼리가 실행되는지 이해했다
-- [ ] MariaDB에서 `SELECT * FROM selfs;`로 실제 데이터를 확인했다
+- [ ] MariaDB에서 `SELECT * FROM loveking;`으로 실제 데이터를 확인했다
 - [ ] println 또는 디버거로 Controller → Service → Repository 흐름을 추적했다
 
 ---
@@ -891,7 +983,7 @@ Content-Type 헤더가 `application/json`인지 확인.
 
 | 계층 | 파일 | 역할 | 핵심 어노테이션 |
 |------|------|------|----------------|
-| Entity | Self.java | DB 테이블 = 자바 클래스. 데이터 그릇 | @Entity, @Table, @Id |
+| Entity | Self.java | DB 테이블(LOVEKING) = 자바 클래스. 데이터 그릇 | @Entity, @Table, @Id |
 | Repository | SelfRepository.java | DB 접근. SQL 자동 생성 | @Repository, JpaRepository |
 | Service | SelfService.java | 비즈니스 로직 (검증, 판단) | @Service, @Autowired |
 | Controller | SelfController.java | HTTP 요청 접수, 응답 반환 | @RestController, @RequestMapping |
@@ -901,3 +993,16 @@ Content-Type 헤더가 `application/json`인지 확인.
 - Service는 **HTTP를 모른다** (ResponseEntity를 쓰지 않는다)
 - Repository는 **로직을 처리하지 않는다** (SQL만 실행한다)
 - Entity는 **계층이 아니다** (모든 곳에서 공유하는 데이터 객체)
+
+**User vs Self 필드 매핑 최종 비교:**
+
+```
+User (참고용)              Self (LOVEKING 실습용)
+───────────               ─────────────────────
+users 테이블              loveking 테이블
+Long id                   Long id
+String name               String userid
+String email (unique)     String userpassword
+Integer age               String useremail
+                          LocalDateTime createdAt (DB 자동생성)
+```
